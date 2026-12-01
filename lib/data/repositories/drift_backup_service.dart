@@ -55,6 +55,7 @@ import '../../domain/category.dart';
 import '../../domain/wish.dart';
 import '../../domain/wish_csv_codec.dart';
 import '../../domain/wish_json_codec.dart';
+import '../../domain/wish_validator.dart';
 import '../app_database.dart';
 import '../connection/file_database.dart';
 import 'backup_service.dart';
@@ -301,9 +302,10 @@ final class DriftBackupService implements BackupService {
   /// or a database file that is not a readable Wishable database — is rethrown
   /// as a descriptive [BackupImportException]. No write happens here.
   Future<_ParsedImport> _parse(ImportFile file) async {
+    final _ParsedImport parsed;
     switch (file.format) {
       case BackupFormat.json:
-        return _parseText(file, (String source) {
+        parsed = await _parseText(file, (String source) {
           final List<SerializableWish> wishes = _jsonCodec.decode(source);
           return _ParsedImport(
             wishes: wishes,
@@ -311,12 +313,70 @@ final class DriftBackupService implements BackupService {
           );
         });
       case BackupFormat.csv:
-        return _parseText(file, (String source) {
+        parsed = await _parseText(file, (String source) {
           final List<SerializableWish> wishes = _csvCodec.decode(source);
           return _ParsedImport(wishes: wishes, schemaVersion: null);
         });
       case BackupFormat.database:
-        return _parseDatabase(file);
+        parsed = await _parseDatabase(file);
+    }
+    // Import is the main untrusted-data boundary for the local database. The
+    // codecs validate structure/enums/timestamps and the DB enforces progress
+    // 0..100, but we additionally enforce the create-time field rules
+    // (non-empty title, progress in range) and reasonable length caps before
+    // any write, so a crafted backup cannot slip an empty/huge title past the
+    // rules the UI applies. A violation is rejected here, before the restore
+    // transaction, preserving the "no write on invalid" guarantee (R12.2).
+    _validateImported(parsed.wishes, file);
+    return parsed;
+  }
+
+  /// Longest title accepted on import (mirrors the sharing title field limit).
+  static const int _maxImportTitleLength = 200;
+
+  /// Longest description accepted on import.
+  static const int _maxImportDescriptionLength = 4000;
+
+  /// Longest category name accepted on import.
+  static const int _maxImportCategoryLength = 100;
+
+  /// Enforces the domain field rules and length caps over imported records,
+  /// throwing a descriptive [BackupImportException] on the first violation.
+  void _validateImported(List<SerializableWish> wishes, ImportFile file) {
+    const WishValidator validator = WishValidator();
+    for (final SerializableWish w in wishes) {
+      if (!validator.isTitleValid(w.title)) {
+        throw BackupImportException(
+          'The ${_formatLabel(file.format)} file contains a Wish with an '
+          'empty title.',
+        );
+      }
+      if (w.title.length > _maxImportTitleLength) {
+        throw BackupImportException(
+          'The ${_formatLabel(file.format)} file contains a title longer than '
+          '$_maxImportTitleLength characters.',
+        );
+      }
+      if (!validator.isProgressInRange(w.progress)) {
+        throw BackupImportException(
+          'The ${_formatLabel(file.format)} file contains a Wish whose '
+          'progress ${w.progress} is outside 0–100.',
+        );
+      }
+      final String? description = w.description;
+      if (description != null &&
+          description.length > _maxImportDescriptionLength) {
+        throw BackupImportException(
+          'The ${_formatLabel(file.format)} file contains a description '
+          'longer than $_maxImportDescriptionLength characters.',
+        );
+      }
+      if (w.categoryName.length > _maxImportCategoryLength) {
+        throw BackupImportException(
+          'The ${_formatLabel(file.format)} file contains a category name '
+          'longer than $_maxImportCategoryLength characters.',
+        );
+      }
     }
   }
 

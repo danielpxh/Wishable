@@ -45,6 +45,24 @@ final class PocketbaseSyncService implements SyncService {
   final String _collection;
   final String _imageCollection;
 
+  /// Largest image body accepted from the backend, in bytes (12 MiB). A
+  /// compromised or misbehaving server (or a MITM if TLS were ever
+  /// misconfigured) could otherwise return an arbitrarily large body and
+  /// exhaust memory/local storage when it is cached into the Drift blob column.
+  /// Anything over this cap, or with an unexpected MIME type, is skipped rather
+  /// than cached.
+  static const int _maxImageBytes = 12 * 1024 * 1024;
+
+  /// MIME types we are willing to cache locally. Matches what the picker emits
+  /// and what [_extensionFor] knows about.
+  static const Set<String> _allowedImageMimeTypes = <String>{
+    'image/jpeg',
+    'image/png',
+    'image/gif',
+    'image/webp',
+    'image/heic',
+  };
+
   /// The signed-in user's id, used as the `owner` relation and to scope reads.
   String get _ownerId => _pb.authStore.record?.id ?? '';
 
@@ -83,10 +101,17 @@ final class PocketbaseSyncService implements SyncService {
 
   @override
   Future<List<RemoteChange>> pullRemoteChanges(DateTime? since) async {
-    final String ownerFilter = "owner = '$_ownerId'";
+    // Parameter-bind every value so a stray quote in an id/timestamp can never
+    // break out of the filter literal (filter-expression injection).
     final String filter = since == null
-        ? ownerFilter
-        : "$ownerFilter && wishUpdatedAt >= '${since.toUtc().toIso8601String()}'";
+        ? _pb.filter('owner = {:owner}', <String, dynamic>{'owner': _ownerId})
+        : _pb.filter(
+            'owner = {:owner} && wishUpdatedAt >= {:since}',
+            <String, dynamic>{
+              'owner': _ownerId,
+              'since': since.toUtc().toIso8601String(),
+            },
+          );
     final List<RecordModel> records =
         await _pb.collection(_collection).getFullList(
               filter: filter,
@@ -99,7 +124,10 @@ final class PocketbaseSyncService implements SyncService {
   Future<List<RemoteChange>> fullReconcile() async {
     final List<RecordModel> records =
         await _pb.collection(_collection).getFullList(
-              filter: "owner = '$_ownerId'",
+              filter: _pb.filter(
+                'owner = {:owner}',
+                <String, dynamic>{'owner': _ownerId},
+              ),
               sort: 'wishUpdatedAt',
             );
     return records.map(_toChange).toList(growable: false);
@@ -158,10 +186,15 @@ final class PocketbaseSyncService implements SyncService {
 
   @override
   Future<List<RemoteImageChange>> pullRemoteImages(DateTime? since) async {
-    final String ownerFilter = "owner = '$_ownerId'";
     final String filter = since == null
-        ? ownerFilter
-        : "$ownerFilter && imgCreatedAt >= '${since.toUtc().toIso8601String()}'";
+        ? _pb.filter('owner = {:owner}', <String, dynamic>{'owner': _ownerId})
+        : _pb.filter(
+            'owner = {:owner} && imgCreatedAt >= {:since}',
+            <String, dynamic>{
+              'owner': _ownerId,
+              'since': since.toUtc().toIso8601String(),
+            },
+          );
     final List<RecordModel> records =
         await _pb.collection(_imageCollection).getFullList(filter: filter);
 
@@ -178,18 +211,33 @@ final class PocketbaseSyncService implements SyncService {
       if (fileName.isEmpty) {
         continue;
       }
+      final String mimeType = asString(d['mimeType']) ?? 'image/jpeg';
+      // Reject unexpected content types before spending a download on them.
+      if (!_allowedImageMimeTypes.contains(mimeType)) {
+        continue;
+      }
       // Download the file bytes so they can be cached locally.
       final Uri url = _pb.files.getUrl(record, fileName);
       final http.Response resp = await http.get(url);
       if (resp.statusCode != 200) {
         continue; // skip this image; a later sync retries
       }
+      // Bound memory/storage: honour an advertised Content-Length and the
+      // actual downloaded size. Oversized payloads are skipped, not cached.
+      final int? advertised =
+          int.tryParse(resp.headers['content-length'] ?? '');
+      if (advertised != null && advertised > _maxImageBytes) {
+        continue;
+      }
+      if (resp.bodyBytes.length > _maxImageBytes) {
+        continue;
+      }
       changes.add(RemoteImageChange.upsert(
         WishImage(
           id: imageId,
           wishId: asString(d['wishId']) ?? '',
           bytes: resp.bodyBytes,
-          mimeType: asString(d['mimeType']) ?? 'image/jpeg',
+          mimeType: mimeType,
           position: (d['position'] as num?)?.toInt() ?? 0,
           createdAtUtc:
               parsePbDateTime(d['imgCreatedAt']) ?? DateTime.now().toUtc(),
@@ -203,7 +251,10 @@ final class PocketbaseSyncService implements SyncService {
   Future<RecordModel?> _findImageByImageId(String imageId) async {
     final List<RecordModel> found =
         await _pb.collection(_imageCollection).getFullList(
-              filter: "owner = '$_ownerId' && imageId = '$imageId'",
+              filter: _pb.filter(
+                'owner = {:owner} && imageId = {:imageId}',
+                <String, dynamic>{'owner': _ownerId, 'imageId': imageId},
+              ),
             );
     return found.isEmpty ? null : found.first;
   }
@@ -228,7 +279,10 @@ final class PocketbaseSyncService implements SyncService {
   Future<RecordModel?> _findByWishId(String wishId) async {
     final List<RecordModel> found =
         await _pb.collection(_collection).getFullList(
-              filter: "owner = '$_ownerId' && wishId = '$wishId'",
+              filter: _pb.filter(
+                'owner = {:owner} && wishId = {:wishId}',
+                <String, dynamic>{'owner': _ownerId, 'wishId': wishId},
+              ),
               sort: '-wishUpdatedAt',
             );
     return found.isEmpty ? null : found.first;

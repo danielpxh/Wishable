@@ -23,15 +23,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../domain/auth/auth_credentials.dart';
 import '../../domain/auth/passcode_policy.dart';
+import '../secure_storage_options.dart';
 import 'auth_store.dart';
 
 /// Secure-store-backed implementation of [AuthStore].
 final class SecureAuthStore implements AuthStore {
   SecureAuthStore({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-            );
+      : _storage = storage ?? hardenedSecureStorage();
 
   final FlutterSecureStorage _storage;
 

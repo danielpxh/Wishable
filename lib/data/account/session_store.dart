@@ -13,6 +13,8 @@ library wishable.data.account.session_store;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../secure_storage_options.dart';
+
 /// Persists and restores the remote-account session token + auth payload.
 abstract interface class SessionStore {
   Future<String?> readToken();
@@ -24,10 +26,7 @@ abstract interface class SessionStore {
 /// `flutter_secure_storage`-backed [SessionStore].
 final class SecureSessionStore implements SessionStore {
   SecureSessionStore({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-            );
+      : _storage = storage ?? hardenedSecureStorage();
 
   final FlutterSecureStorage _storage;
 

@@ -171,19 +171,19 @@ class _Thumbnail extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: 4,
-          right: 4,
+          top: 0,
+          right: 0,
           child: Material(
             color: theme.colorScheme.surface.withValues(alpha: 0.85),
             shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onRemove,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Icon(Icons.close,
-                    size: 18, color: theme.colorScheme.error),
-              ),
+            child: IconButton(
+              onPressed: onRemove,
+              tooltip: 'Remove image',
+              iconSize: 18,
+              visualDensity: VisualDensity.compact,
+              // Keep the glyph compact but guarantee a 48x48 hit target.
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: Icon(Icons.close, color: theme.colorScheme.error),
             ),
           ),
         ),

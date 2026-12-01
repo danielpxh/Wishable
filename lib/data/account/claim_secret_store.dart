@@ -13,6 +13,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../domain/account/sharing.dart';
+import '../secure_storage_options.dart';
 
 /// Persists reservation secrets per share link, and the visitor's name.
 abstract interface class ClaimSecretStore {
@@ -35,10 +36,7 @@ abstract interface class ClaimSecretStore {
 /// A corrupt value is treated as empty rather than crashing the list.
 final class SecureClaimSecretStore implements ClaimSecretStore {
   SecureClaimSecretStore({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-            );
+      : _storage = storage ?? hardenedSecureStorage();
 
   final FlutterSecureStorage _storage;
 

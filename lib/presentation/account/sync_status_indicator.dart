@@ -43,17 +43,24 @@ class SyncStatusIndicator extends ConsumerWidget {
         ),
     };
 
-    return Row(
-      children: <Widget>[
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(color: color),
+    // A live region so a screen reader announces sync state changes
+    // (Syncing… / Offline / error / Synced) as they happen; the icon is
+    // decorative since the label already carries the meaning.
+    return Semantics(
+      liveRegion: true,
+      label: label,
+      child: Row(
+        children: <Widget>[
+          ExcludeSemantics(child: Icon(icon, size: 18, color: color)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(color: color),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

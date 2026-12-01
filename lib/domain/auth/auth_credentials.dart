@@ -10,12 +10,26 @@ import 'dart:typed_data';
 
 import 'passcode_policy.dart';
 
-/// Default PBKDF2 iteration count for the local app-lock passcode verifier.
+/// Default PBKDF2 iteration count for NEW local app-lock passcode enrollments.
 ///
-/// Tuned for a responsive on-device gate: fast enough that enroll/unlock does
-/// not visibly freeze the UI (notably on web, where pure-Dart PBKDF2 is
-/// single-threaded and markedly slower), while still slowing bulk guessing.
-const int kDefaultKdfIterations = 25000;
+/// Raised to 210,000 (OWASP's lower-bound guidance for PBKDF2-HMAC-SHA256) so
+/// the verifier itself — not just the in-app lockout — resists offline guessing
+/// if the secure-store blob is ever exfiltrated (e.g. a rooted/jailbroken
+/// device, or web's weaker browser storage). The per-credential [KdfParams]
+/// travel with each verifier, so existing enrollments keep verifying at their
+/// recorded (lower) cost and are transparently upgraded the next time the
+/// passcode is set or changed.
+///
+/// Platforms where pure-Dart PBKDF2 is markedly slower (web, compiled to JS and
+/// single-threaded) can enroll at a lower cost by overriding the hasher's KDF;
+/// the default here targets native, where 210k derives in well under a second.
+const int kDefaultKdfIterations = 210000;
+
+/// Iteration count assumed for a credential whose stored params omit
+/// `iterations`. App-written credentials have ALWAYS recorded the field, so
+/// this only guards a malformed/truncated payload; it stays at the historical
+/// value so any such credential still verifies.
+const int kLegacyKdfIterations = 25000;
 
 /// Key-derivation parameters recorded alongside the verifier so a future
 /// cost/algorithm change can re-derive old credentials correctly.
@@ -52,7 +66,7 @@ class KdfParams {
 
   factory KdfParams.fromMap(Map<String, Object?> map) => KdfParams(
         algorithm: (map['algorithm'] as String?) ?? 'pbkdf2-hmac-sha256',
-        iterations: (map['iterations'] as int?) ?? kDefaultKdfIterations,
+        iterations: (map['iterations'] as int?) ?? kLegacyKdfIterations,
         keyLength: (map['keyLength'] as int?) ?? 32,
       );
 

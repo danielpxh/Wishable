@@ -26,6 +26,7 @@ library wishable.presentation.overlay.celebration_overlay;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/application.dart';
@@ -87,6 +88,13 @@ class _CelebrationListenerState extends ConsumerState<CelebrationListener> {
       return;
     }
     _celebrationVisible = true;
+    // Announce the completion for screen-reader users, who would otherwise
+    // only hear "dialog" when focus lands on the modal (R7.1, R7.3).
+    unawaited(SemanticsService.sendAnnouncement(
+      View.of(context),
+      '$celebrationMessage: ${event.title}',
+      Directionality.of(context),
+    ));
     await showDialog<void>(
       context: context,
       // Modal: the barrier blocks interaction with the originating view until

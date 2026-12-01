@@ -203,24 +203,33 @@ class _CooldownBanner extends StatelessWidget {
     final String label = seconds >= 60
         ? '${(seconds / 60).ceil()} min'
         : '$seconds s';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(Icons.timer_outlined, color: theme.colorScheme.onErrorContainer),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Too many attempts. Try again in $label.',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onErrorContainer),
+    // Live region so a screen reader announces the lockout and its countdown
+    // (the banner replaces the inline error while cooling down, R4.2).
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.errorContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: <Widget>[
+            ExcludeSemantics(
+              child: Icon(Icons.timer_outlined,
+                  color: theme.colorScheme.onErrorContainer),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Too many attempts. Try again in $label.',
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onErrorContainer),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

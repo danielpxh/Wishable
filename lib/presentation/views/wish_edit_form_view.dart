@@ -282,7 +282,15 @@ class _WishFormState extends ConsumerState<_WishForm> {
           TextFormField(
             controller: _titleController,
             textInputAction: TextInputAction.next,
+            textCapitalization: TextCapitalization.sentences,
             autofocus: _isCreate,
+            // Immediate inline feedback as the user types/leaves the field;
+            // the controller's [titleError] remains the post-submit backstop.
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            validator: (String? value) =>
+                (value == null || value.trim().isEmpty)
+                    ? 'A title is required.'
+                    : null,
             decoration: InputDecoration(
               labelText: 'Title',
               hintText: 'What do you wish for?',
@@ -298,6 +306,7 @@ class _WishFormState extends ConsumerState<_WishForm> {
             minLines: 3,
             maxLines: 6,
             textInputAction: TextInputAction.newline,
+            textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               labelText: 'Description (optional)',
               alignLabelWithHint: true,
@@ -566,19 +575,20 @@ class _StagedImageStrip extends StatelessWidget {
                 ),
               ),
               Positioned(
-                top: 4,
-                right: 4,
+                top: 0,
+                right: 0,
                 child: Material(
                   color: theme.colorScheme.surface.withValues(alpha: 0.85),
                   shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => onRemove(index),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(Icons.close,
-                          size: 18, color: theme.colorScheme.error),
-                    ),
+                  child: IconButton(
+                    onPressed: () => onRemove(index),
+                    tooltip: 'Remove image',
+                    iconSize: 18,
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    icon:
+                        Icon(Icons.close, color: theme.colorScheme.error),
                   ),
                 ),
               ),
