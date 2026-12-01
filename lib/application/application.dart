@@ -11,6 +11,7 @@ library wishable.application;
 export 'account/account.dart';
 export 'auth/auth.dart';
 export 'controllers/backup_controller.dart';
+export 'controllers/category_name_provider.dart';
 export 'controllers/celebration_controller.dart';
 export 'controllers/notification_controller.dart';
 export 'controllers/wish_action_controller.dart';

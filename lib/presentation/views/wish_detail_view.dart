@@ -42,27 +42,8 @@ import 'package:go_router/go_router.dart';
 import '../../application/application.dart';
 import '../../domain/domain.dart';
 import '../router/app_router.dart';
+import 'delete_wish_dialog.dart';
 import 'wish_image_gallery.dart';
-
-/// Resolves the display name for a category id (R9.5).
-///
-/// A view-local [FutureProvider.family] that reads the one-shot category
-/// snapshot through [categoryRepositoryProvider] (interface-typed, Drift-free)
-/// and returns the matching category's name, or `null` if no category with the
-/// id exists. Kept local to this view because the detail screen is the only
-/// place that needs an id -> name lookup; the result is cached per id by
-/// Riverpod so repeated reads do not re-query.
-final FutureProviderFamily<String?, CategoryId> _categoryNameProvider =
-    FutureProvider.family<String?, CategoryId>((Ref ref, CategoryId id) async {
-  final List<Category> categories =
-      await ref.watch(categoryRepositoryProvider).getAll();
-  for (final Category category in categories) {
-    if (category.id == id) {
-      return category.name;
-    }
-  }
-  return null;
-});
 
 /// Full-detail screen for a single Wish, resolved reactively by [wishId]
 /// (R9.5). See the library doc for the fields rendered and the actions wired.
@@ -84,7 +65,7 @@ class WishDetailView extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          seq == null ? 'Wishlist' : 'Wishlist #$seq',
+          seq == null ? 'Wish' : 'Wish #$seq',
           style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
         ),
         actions: <Widget>[
@@ -216,26 +197,7 @@ class WishDetailView extends ConsumerWidget {
       // Nothing to delete (already gone) or the screen left the tree.
       return;
     }
-    final bool confirmed = await showDialog<bool>(
-          context: context,
-          builder: (BuildContext context) => AlertDialog(
-            title: const Text('Delete wishlist?'),
-            content: Text(
-              'Delete "${request.title}"? This cannot be undone.',
-            ),
-            actions: <Widget>[
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                child: const Text('Delete'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final bool confirmed = await showDeleteWishDialog(context, request.title);
 
     if (confirmed) {
       await controller.confirmDelete(request);
@@ -361,7 +323,7 @@ class _WishDetailBody extends ConsumerWidget {
 }
 
 /// Resolves and displays a category's display name from its [categoryId] via
-/// [_categoryNameProvider], falling back to the raw id while the lookup loads
+/// [categoryNameProvider], falling back to the raw id while the lookup loads
 /// or if the category is missing.
 class _CategoryName extends ConsumerWidget {
   const _CategoryName({required this.categoryId});
@@ -372,7 +334,7 @@ class _CategoryName extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ThemeData theme = Theme.of(context);
     final AsyncValue<String?> name =
-        ref.watch(_categoryNameProvider(categoryId));
+        ref.watch(categoryNameProvider(categoryId));
     // While the name resolves (or if the category is missing), fall back to the
     // raw id so the field always shows something concrete (R9.5).
     final String label = name.maybeWhen(
@@ -577,7 +539,7 @@ class _NotFound extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'This wishlist is no longer available.',
+              'This wish is no longer available.',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium,
             ),
@@ -606,7 +568,7 @@ class _DetailError extends StatelessWidget {
             Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
             const SizedBox(height: 16),
             Text(
-              'Something went wrong loading this wishlist.',
+              'Something went wrong loading this wish.',
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium,
             ),

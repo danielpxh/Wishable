@@ -25,6 +25,9 @@
 ///   - `/wish/:id`       — view a Wish's full details (R9.5)
 ///   - `/wish/:id/edit`  — edit an existing Wish (R2)
 ///
+/// Share links (sharing spec) open `/s/:token`, a top-level route outside the
+/// shell, so a visitor sees the shared list without the owner's tabs.
+///
 /// The `:id` path parameter is the Wish's stable UUID (R14.1); it is extracted
 /// from [GoRouterState.pathParameters] and handed to the detail/editor screens.
 ///
@@ -50,6 +53,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../account/public_share_view.dart';
 import '../shell/app_shell.dart';
 import '../views/settings_view.dart';
 import '../views/wish_detail_view.dart';
@@ -99,6 +103,11 @@ abstract final class WishRoutes {
   /// Edit a Wish (R2). Expects a `:id` path parameter.
   static const String edit = '/wish/:id/edit';
   static const String editName = 'wish-edit';
+
+  /// A shared list as a visitor sees it (sharing spec). Expects a `:token`
+  /// path parameter. Lives outside the shell: visitors get no tabs.
+  static const String sharedList = '/s/:token';
+  static const String sharedListName = 'shared-list';
 
   /// The ordered lifecycle/settings destinations shown in the shell, matching
   /// the five [StatefulShellRoute] branches by index. The responsive shell
@@ -190,6 +199,14 @@ GoRouter buildRouter({String initialLocation = WishRoutes.all}) {
       GoRoute(
         path: WishRoutes.root,
         redirect: (BuildContext context, GoRouterState state) => WishRoutes.all,
+      ),
+      // Share links open here (sharing spec). Outside the shell so a friend
+      // sees only the list, not the owner's tabs.
+      GoRoute(
+        path: WishRoutes.sharedList,
+        name: WishRoutes.sharedListName,
+        builder: (BuildContext context, GoRouterState state) =>
+            PublicShareView(token: state.pathParameters['token']!),
       ),
       StatefulShellRoute.indexedStack(
         // indexedStack keeps every branch Navigator mounted, preserving each

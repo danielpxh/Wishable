@@ -46,7 +46,7 @@ class WishImageGallery extends ConsumerWidget {
       context: context,
       builder: (BuildContext context) => AlertDialog(
         title: const Text('Remove image?'),
-        content: const Text('This image will be removed from the wishlist.'),
+        content: const Text('This image will be removed from the wish.'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

@@ -25,11 +25,10 @@ library wishable.data.account.remote.pocketbase_sync_service;
 import 'package:http/http.dart' as http;
 import 'package:pocketbase/pocketbase.dart';
 
-import '../../../domain/lifecycle_status.dart';
-import '../../../domain/priority.dart';
 import '../../../domain/wish.dart';
 import '../../../domain/wish_image.dart';
 import '../sync_service.dart';
+import 'pocketbase_codec.dart';
 
 /// PocketBase-backed sync transport over a `wishes` collection and a
 /// `wish_images` collection (one record per image, with a PocketBase `file`
@@ -169,13 +168,13 @@ final class PocketbaseSyncService implements SyncService {
     final List<RemoteImageChange> changes = <RemoteImageChange>[];
     for (final RecordModel record in records) {
       final Map<String, dynamic> d = record.toJson();
-      final String imageId = _asString(d['imageId']) ?? '';
-      final String? deleted = _asString(d['imgDeletedAt']);
+      final String imageId = asString(d['imageId']) ?? '';
+      final String? deleted = asString(d['imgDeletedAt']);
       if (deleted != null && deleted.isNotEmpty) {
         changes.add(RemoteImageChange.delete(imageId));
         continue;
       }
-      final String fileName = _asString(d['file']) ?? '';
+      final String fileName = asString(d['file']) ?? '';
       if (fileName.isEmpty) {
         continue;
       }
@@ -188,12 +187,12 @@ final class PocketbaseSyncService implements SyncService {
       changes.add(RemoteImageChange.upsert(
         WishImage(
           id: imageId,
-          wishId: _asString(d['wishId']) ?? '',
+          wishId: asString(d['wishId']) ?? '',
           bytes: resp.bodyBytes,
-          mimeType: _asString(d['mimeType']) ?? 'image/jpeg',
+          mimeType: asString(d['mimeType']) ?? 'image/jpeg',
           position: (d['position'] as num?)?.toInt() ?? 0,
           createdAtUtc:
-              _parseDateTime(d['imgCreatedAt']) ?? DateTime.now().toUtc(),
+              parsePbDateTime(d['imgCreatedAt']) ?? DateTime.now().toUtc(),
           remoteName: fileName,
         ),
       ));
@@ -248,8 +247,8 @@ final class PocketbaseSyncService implements SyncService {
         'title': wish.title,
         'description': wish.description ?? '',
         'categoryName': wish.categoryId, // carries the NAME (see note above)
-        'priority': _priorityToken(wish.priority),
-        'status': _statusToken(wish.status),
+        'priority': priorityToken(wish.priority),
+        'status': statusToken(wish.status),
         'progress': wish.progress,
         'wishCreatedAt': wish.createdAtUtc.toUtc().toIso8601String(),
         'wishUpdatedAt': wish.updatedAtUtc.toUtc().toIso8601String(),
@@ -258,81 +257,31 @@ final class PocketbaseSyncService implements SyncService {
 
   RemoteChange _toChange(RecordModel record) {
     final Map<String, dynamic> d = record.toJson();
-    final DateTime? deleted = _parseDateTime(d['wishDeletedAt']);
+    final DateTime? deleted = parsePbDateTime(d['wishDeletedAt']);
     final DateTime updatedAt =
-        _parseDateTime(d['wishUpdatedAt']) ?? DateTime.now().toUtc();
-    final String wishId = _asString(d['wishId']) ?? '';
+        parsePbDateTime(d['wishUpdatedAt']) ?? DateTime.now().toUtc();
+    final String wishId = asString(d['wishId']) ?? '';
     if (deleted != null) {
       return RemoteChange.delete(wishId, updatedAt);
     }
     return RemoteChange.upsert(
       Wish(
         id: wishId,
-        title: _asString(d['title']) ?? '',
+        title: asString(d['title']) ?? '',
         description: () {
-          final String? desc = _asString(d['description']);
+          final String? desc = asString(d['description']);
           return (desc == null || desc.isEmpty) ? null : desc;
         }(),
         // The remote stores the category by name; the SyncController resolves
         // it to a local categoryId (get-or-create) before persisting. We pass
         // the name through the categoryId slot and let the controller map it.
-        categoryId: _asString(d['categoryName']) ?? '',
-        priority: _priorityFromToken(_asString(d['priority'])),
-        status: _statusFromToken(_asString(d['status'])),
+        categoryId: asString(d['categoryName']) ?? '',
+        priority: priorityFromToken(asString(d['priority'])),
+        status: statusFromToken(asString(d['status'])),
         progress: (d['progress'] as num?)?.toInt() ?? 0,
-        createdAtUtc: _parseDateTime(d['wishCreatedAt']) ?? updatedAt,
+        createdAtUtc: parsePbDateTime(d['wishCreatedAt']) ?? updatedAt,
         updatedAtUtc: updatedAt,
       ),
     );
   }
-
-  static String? _asString(Object? v) => v?.toString();
-
-  /// Parses a PocketBase Datetime/Plain-text timestamp into a UTC [DateTime],
-  /// or null when empty/unset. PocketBase Datetime fields serialize as
-  /// `yyyy-MM-dd HH:mm:ss.SSSZ` (space-separated); the app writes ISO-8601
-  /// (`T`-separated). [DateTime.parse] accepts the `T` form directly, so we
-  /// normalize the space form to `T` first and treat an empty value as null
-  /// (an unset nullable tombstone).
-  static DateTime? _parseDateTime(Object? raw) {
-    final String? s = _asString(raw);
-    if (s == null || s.isEmpty) {
-      return null;
-    }
-    final String normalized = s.contains('T') ? s : s.replaceFirst(' ', 'T');
-    return DateTime.tryParse(normalized)?.toUtc();
-  }
-
-  // --- Enum <-> PocketBase wire tokens -------------------------------------
-  //
-  // The PocketBase `priority` / `status` Select options use these exact string
-  // values. Status in particular uses "in progress" (with a space) on the
-  // backend, which differs from the Dart enum name `inProgress`, so the mapping
-  // is explicit rather than relying on `.name`.
-
-  static String _priorityToken(Priority p) => switch (p) {
-        Priority.low => 'low',
-        Priority.medium => 'medium',
-        Priority.high => 'high',
-      };
-
-  static Priority _priorityFromToken(String? token) => switch (token) {
-        'low' => Priority.low,
-        'high' => Priority.high,
-        _ => Priority.medium, // default + unknown
-      };
-
-  static String _statusToken(LifecycleStatus s) => switch (s) {
-        LifecycleStatus.active => 'active',
-        LifecycleStatus.inProgress => 'in progress',
-        LifecycleStatus.completed => 'completed',
-      };
-
-  static LifecycleStatus _statusFromToken(String? token) => switch (token) {
-        'in progress' => LifecycleStatus.inProgress,
-        // Tolerate the legacy camelCase form in case older records exist.
-        'inProgress' => LifecycleStatus.inProgress,
-        'completed' => LifecycleStatus.completed,
-        _ => LifecycleStatus.active, // default + unknown
-      };
 }

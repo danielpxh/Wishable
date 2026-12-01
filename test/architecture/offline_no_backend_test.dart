@@ -235,16 +235,28 @@ void main() {
         rel.startsWith('lib/data/account/remote/') ||
         rel == 'lib/application/account/account_providers.dart';
 
-    // Files allowed to import the account/sync layer (data/account or
-    // application/account): the account layer itself, the composition root, and
-    // the account presentation. Everything else is the "local graph".
+    // Files allowed to import the account/sync layer: the account layer
+    // itself, the two barrels, and the two presentation composition points
+    // that link to its screens (the router's share-link route and the
+    // Settings entries). Those screens handle the unconfigured and signed-out
+    // cases themselves, so linking to them does not make the local app
+    // depend on a backend. Everything else is the "local graph".
     bool mayImportAccountLayer(String rel) =>
         rel.startsWith('lib/data/account/') ||
         rel.startsWith('lib/application/account/') ||
         rel.startsWith('lib/domain/account/') ||
         rel.startsWith('lib/presentation/account/') ||
         rel == 'lib/application/application.dart' ||
-        rel == 'lib/presentation/presentation.dart';
+        rel == 'lib/presentation/presentation.dart' ||
+        rel == 'lib/presentation/router/app_router.dart' ||
+        rel == 'lib/presentation/views/settings_view.dart';
+
+    const List<String> accountLayers = <String>[
+      'lib/data/account/',
+      'lib/application/account/',
+      'lib/domain/account/',
+      'lib/presentation/account/',
+    ];
 
     List<({String file, String uri})> importsOf(File f) {
       final List<({String file, String uri})> out =
@@ -287,16 +299,12 @@ void main() {
           in lib.listSync(recursive: true, followLinks: false)) {
         if (e is! File || !e.path.endsWith('.dart')) continue;
         for (final imp in importsOf(e)) {
-          final bool pointsAtAccount =
-              imp.uri.contains('/account/') || imp.uri.contains('account/');
-          final bool isAccountTarget = imp.uri.contains('data/account/') ||
-              imp.uri.contains('application/account/') ||
-              imp.uri.contains('domain/account/') ||
-              imp.uri.contains('presentation/account/');
-          if (pointsAtAccount &&
-              isAccountTarget &&
-              !mayImportAccountLayer(imp.file)) {
-            offenders.add('${imp.file} imports ${imp.uri}');
+          final String? target = resolveImport(imp.file, imp.uri);
+          if (target == null) continue;
+          final bool isAccountTarget =
+              accountLayers.any((String layer) => target.startsWith(layer));
+          if (isAccountTarget && !mayImportAccountLayer(imp.file)) {
+            offenders.add('${imp.file} imports ${imp.uri} ($target)');
           }
         }
       }
@@ -307,6 +315,30 @@ void main() {
               'Found:\n${offenders.join('\n')}');
     });
   });
+}
+
+/// Resolves an import [uri] written in the file at [importer] (both relative
+/// to the package root, `/`-separated) to the imported file's package-root
+/// path, e.g. `lib/presentation/account/account_view.dart`.
+///
+/// Returns null for `dart:` and third-party `package:` imports, which are
+/// outside this package. Resolving relative imports matters: matching the
+/// raw string would miss `../account/x.dart`, which names no layer.
+String? resolveImport(String importer, String uri) {
+  if (uri.startsWith('dart:')) return null;
+  if (uri.startsWith('package:')) {
+    const String self = 'package:wishable/';
+    return uri.startsWith(self) ? 'lib/${uri.substring(self.length)}' : null;
+  }
+  final List<String> parts = importer.split('/')..removeLast();
+  for (final String segment in uri.split('/')) {
+    if (segment == '..') {
+      if (parts.isNotEmpty) parts.removeLast();
+    } else if (segment != '.' && segment.isNotEmpty) {
+      parts.add(segment);
+    }
+  }
+  return parts.join('/');
 }
 
 // --- No-backend helpers -----------------------------------------------------

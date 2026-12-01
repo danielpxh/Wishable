@@ -6,4 +6,6 @@
 library wishable.presentation.account;
 
 export 'account_view.dart';
+export 'public_share_view.dart';
+export 'shared_lists_view.dart';
 export 'sync_status_indicator.dart';

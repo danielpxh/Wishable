@@ -8,4 +8,6 @@
 library wishable.data.account;
 
 export 'account_auth_service.dart';
+export 'claim_secret_store.dart';
+export 'sharing_service.dart';
 export 'sync_service.dart';

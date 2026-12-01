@@ -93,7 +93,7 @@ class WishEditFormView extends ConsumerWidget {
     // Create mode needs no existing Wish — build the form immediately.
     if (_isCreate) {
       return const _FormScaffold(
-        title: 'New Wishlist',
+        title: 'New Wish',
         child: _WishForm(existing: null),
       );
     }
@@ -102,7 +102,7 @@ class WishEditFormView extends ConsumerWidget {
     // view so the form always reflects the stored record (R2).
     final AsyncValue<List<Wish>> wishes = ref.watch(allWishesProvider);
     return _FormScaffold(
-      title: 'Edit Wishlist',
+      title: 'Edit Wish',
       child: wishes.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (Object error, StackTrace _) =>
@@ -111,7 +111,7 @@ class WishEditFormView extends ConsumerWidget {
           final Wish? existing = _selectById(list, wishId!);
           if (existing == null) {
             return const _FormMessage(
-              message: 'This wishlist is no longer available.',
+              message: 'This wish is no longer available.',
             );
           }
           return _WishForm(existing: existing);
@@ -358,7 +358,7 @@ class _WishFormState extends ConsumerState<_WishForm> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.save_outlined),
-            label: Text(_isCreate ? 'Create Wishlist' : 'Save changes'),
+            label: Text(_isCreate ? 'Create Wish' : 'Save changes'),
           ),
           const SizedBox(height: 8),
           OutlinedButton(

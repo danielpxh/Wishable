@@ -6,5 +6,6 @@ library wishable.domain.account;
 
 export 'account.dart';
 export 'account_session.dart';
+export 'sharing.dart';
 export 'sync_merge.dart';
 export 'sync_state.dart';

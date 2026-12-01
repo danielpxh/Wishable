@@ -21,10 +21,13 @@ import 'package:pocketbase/pocketbase.dart';
 import 'package:riverpod/riverpod.dart';
 
 import '../../data/account/account_auth_service.dart';
+import '../../data/account/claim_secret_store.dart';
 import '../../data/account/remote/pocketbase_auth_service.dart';
 import '../../data/account/remote/pocketbase_client.dart';
+import '../../data/account/remote/pocketbase_sharing_service.dart';
 import '../../data/account/remote/pocketbase_sync_service.dart';
 import '../../data/account/session_store.dart';
+import '../../data/account/sharing_service.dart';
 import '../../data/account/sync_service.dart';
 import '../../domain/account/accounts.dart';
 import '../../domain/wish.dart';
@@ -71,6 +74,30 @@ final Provider<SyncService> syncServiceProvider = Provider<SyncService>(
     return PocketbaseSyncService(client);
   },
   name: 'account.syncServiceProvider',
+);
+
+/// The [SharingService]: PocketBase when configured, else an inert one whose
+/// [SharingService.isAvailable] is false (sharing spec).
+///
+/// Shares the auth client, so owner calls carry the signed-in session and
+/// visitor calls work with or without one.
+final Provider<SharingService> sharingServiceProvider =
+    Provider<SharingService>(
+  (Ref ref) {
+    final PocketBase? client = ref.watch(_pocketBaseClientProvider);
+    if (client == null) {
+      return const _InertSharingService();
+    }
+    return PocketbaseSharingService(client);
+  },
+  name: 'account.sharingServiceProvider',
+);
+
+/// Where this device keeps its reservation secrets and visitor name.
+final Provider<ClaimSecretStore> claimSecretStoreProvider =
+    Provider<ClaimSecretStore>(
+  (Ref ref) => SecureClaimSecretStore(),
+  name: 'account.claimSecretStoreProvider',
 );
 
 /// Observes connectivity via `connectivity_plus`.
@@ -138,6 +165,46 @@ final class _InertSyncService implements SyncService {
   @override
   Future<List<RemoteImageChange>> pullRemoteImages(DateTime? since) async =>
       const <RemoteImageChange>[];
+}
+
+/// A [SharingService] used when no backend is configured. Reports itself
+/// unavailable and refuses every call.
+final class _InertSharingService implements SharingService {
+  const _InertSharingService();
+
+  @override
+  bool get isAvailable => false;
+
+  Never _refuse() => throw const SharingNotConfigured();
+
+  @override
+  Future<List<Share>> listMyShares() async => _refuse();
+  @override
+  Future<Share> createShare({required String title, String? categoryName}) async =>
+      _refuse();
+  @override
+  Future<List<SharedItem>> listItems(Share share) async => _refuse();
+  @override
+  Future<void> applyPlan(Share share, PublishPlan plan) async => _refuse();
+  @override
+  Future<void> revokeShare(Share share) async => _refuse();
+  @override
+  Future<PublicShare> openShare(ShareToken token) async => _refuse();
+  @override
+  Future<Claim> reserve(
+    ShareToken token, {
+    required String itemId,
+    required String claimerName,
+    required String secret,
+  }) async =>
+      _refuse();
+  @override
+  Future<void> unreserve(
+    ShareToken token, {
+    required String claimId,
+    required String secret,
+  }) async =>
+      _refuse();
 }
 
 /// Connectivity probe backed by `connectivity_plus`.

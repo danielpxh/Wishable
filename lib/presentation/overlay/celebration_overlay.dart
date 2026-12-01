@@ -33,7 +33,7 @@ import '../../theme/app_theme.dart';
 
 /// The message shown by the Celebration View (R7.1). Exposed so tests can
 /// assert on the exact copy without duplicating the literal.
-const String celebrationMessage = 'Wishlist fulfilled';
+const String celebrationMessage = 'Wish fulfilled';
 
 /// Wraps the app's content and presents the [CelebrationView] as a modal
 /// overlay whenever the [CelebrationController] emits a [CelebrationEvent].

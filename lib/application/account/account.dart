@@ -8,4 +8,6 @@ library wishable.application.account;
 
 export 'account_controller.dart';
 export 'account_providers.dart';
+export 'share_controller.dart';
+export 'share_links.dart';
 export 'sync_controller.dart';

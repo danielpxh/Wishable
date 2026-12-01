@@ -205,7 +205,7 @@ void main() {
 
       // The confirmation dialog is shown with both actions, and NOTHING has
       // been deleted yet (R8.2).
-      expect(find.text('Delete wishlist?'), findsOneWidget);
+      expect(find.text('Delete wish?'), findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Cancel'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Delete'), findsOneWidget);
       expect(wishRepo.deleteCalls, isEmpty,
@@ -215,7 +215,7 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Delete wishlist?'), findsNothing,
+      expect(find.text('Delete wish?'), findsNothing,
           reason: 'cancelling dismisses the confirmation');
       expect(wishRepo.deleteCalls, isEmpty,
           reason: 'cancelling must perform no delete (R8.3)');
@@ -236,7 +236,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Prompt is up and still nothing deleted.
-      expect(find.text('Delete wishlist?'), findsOneWidget);
+      expect(find.text('Delete wish?'), findsOneWidget);
       expect(wishRepo.deleteCalls, isEmpty,
           reason: 'the delete must not happen before confirmation (R8.2)');
 
@@ -246,7 +246,7 @@ void main() {
 
       expect(wishRepo.deleteCalls, <WishId>[knownId],
           reason: 'confirming the prompt triggers the delete write (R8.1)');
-      expect(find.text('Delete wishlist?'), findsNothing,
+      expect(find.text('Delete wish?'), findsNothing,
           reason: 'the confirmation is dismissed on confirm');
     },
   );

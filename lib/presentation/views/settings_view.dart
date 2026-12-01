@@ -43,6 +43,7 @@ import '../../domain/backup.dart';
 import '../../domain/notifications.dart';
 import '../../theme/app_theme.dart';
 import '../account/account_view.dart';
+import '../account/shared_lists_view.dart';
 import '../auth/auth_gate.dart';
 import '../auth/passcode_setup_view.dart';
 import 'export_delivery.dart';
@@ -146,7 +147,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
           const _SectionHeader(
             icon: Icons.notifications_outlined,
             title: 'Notifications',
-            subtitle: 'Get reminders so your wishlists keep moving without '
+            subtitle: 'Get reminders so your wishes keep moving without '
                 'opening the app.',
           ),
           const Padding(
@@ -201,6 +202,28 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
               ),
             ),
           ),
+          const Divider(height: 32),
+          const _SectionHeader(
+            icon: Icons.card_giftcard_outlined,
+            title: 'Shared lists',
+            subtitle: 'Send friends a link to a list. They can reserve a gift '
+                'so nobody doubles up, and you won’t see who picked what.',
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext _) => const SharedListsView(),
+                  ),
+                ),
+                icon: const Icon(Icons.ios_share),
+                label: const Text('Shared lists'),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -237,7 +260,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
           : ' (${content.suggestedFileName})';
       _showSnackBar(
         'Exported ${content.wishCount} '
-        '${content.wishCount == 1 ? 'wishlist' : 'wishlists'}$where.',
+        '${content.wishCount == 1 ? 'wish' : 'wishes'}$where.',
       );
     } catch (error) {
       if (mounted) {
@@ -469,7 +492,7 @@ class _NotificationSettingsSection extends ConsumerWidget {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Enable notifications'),
-              subtitle: const Text('Reminders about your wishlists'),
+              subtitle: const Text('Reminders about your wishes'),
               value: settings.enabled,
               onChanged: (bool on) async {
                 if (on) {
